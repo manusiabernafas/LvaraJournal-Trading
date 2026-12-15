@@ -1,0 +1,6 @@
+{
+  "name": "Lvara,Journal",
+  "description": "Multiplatform Trading Journal for Stocks, Crypto, and Forex with Neo-Brutalist Kawaii analytics, offline-first storage, and universal Excel export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

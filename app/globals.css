@@ -1,0 +1,40 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@layer base {
+  html {
+    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+    color: #111111;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: linear-gradient(145deg, #D6F829 0%, #C8EA1D 100%);
+    min-height: 100dvh;
+    color: #111111;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.bg-micro-dots {
+  background-color: #FFFFFF;
+  background-image: radial-gradient(#111111 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
