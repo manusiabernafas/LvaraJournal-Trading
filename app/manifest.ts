@@ -5,8 +5,8 @@ export const dynamic = 'force-static';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Lvara,Journal',
-    short_name: 'LvaraJournal',
+    name: 'Lvara.Lab',
+    short_name: 'Lvara.Lab',
     description:
       'Multiplatform Trading Journal untuk Saham, Crypto, dan Forex dengan desain Neo-Brutalist Kawaii & Acid Lime.',
     start_url: '/',

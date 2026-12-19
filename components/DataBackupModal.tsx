@@ -3,8 +3,10 @@
 import React, { useRef, useState } from 'react';
 import type { PlatformRuntime, TradeRecord } from '@/types/trade';
 import {
+  Database,
   Download,
   FileSpreadsheet,
+  FileText,
   HardDrive,
   RotateCcw,
   Smartphone,
@@ -14,6 +16,14 @@ import {
   X,
 } from 'lucide-react';
 
+export interface SQLiteMeta {
+  engine: string;
+  fileName: string;
+  relativePath: string;
+  tradeCount: number;
+  sizeBytes: number;
+}
+
 interface DataBackupModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -21,13 +31,22 @@ interface DataBackupModalProps {
   platform: PlatformRuntime;
   isOnline: boolean;
   lastSavedAt: string | null;
+  storageMode: 'sqlite' | 'local';
+  dbMeta: SQLiteMeta | null;
   isInstallable: boolean;
   isInstalled: boolean;
   isIOS: boolean;
   onInstallPWA: () => Promise<boolean>;
   onExportExcel: () => Promise<void>;
-  onImportTrades: (incoming: TradeRecord[], mode: 'replace' | 'merge') => void;
-  onResetSample: () => void;
+  onExportPdf: () => Promise<void>;
+  onImportTrades: (incoming: TradeRecord[], mode: 'replace' | 'merge') => Promise<void>;
+  onResetSample: () => Promise<void>;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 export function DataBackupModal({
@@ -37,11 +56,14 @@ export function DataBackupModal({
   platform,
   isOnline,
   lastSavedAt,
+  storageMode,
+  dbMeta,
   isInstallable,
   isInstalled,
   isIOS,
   onInstallPWA,
   onExportExcel,
+  onExportPdf,
   onImportTrades,
   onResetSample,
 }: DataBackupModalProps) {
@@ -49,15 +71,17 @@ export function DataBackupModal({
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('merge');
   const [confirmReset, setConfirmReset] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [downloadingDb, setDownloadingDb] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   if (!isOpen) return null;
 
   const handleExportJSON = () => {
     const payload = {
-      app: 'Lvara,Journal',
+      app: 'Lvara.Lab',
       exportedAt: new Date().toISOString(),
-      version: 1,
+      storageEngine: storageMode === 'sqlite' ? 'SQLite' : 'localStorage',
+      version: 2,
       trades,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -67,7 +91,7 @@ export function DataBackupModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Lvara-Journal-Backup-${dateStamp}.json`;
+    a.download = `Lvara-Lab-Backup-${dateStamp}.json`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {
@@ -75,6 +99,39 @@ export function DataBackupModal({
       URL.revokeObjectURL(url);
     }, 500);
     setFeedback({ type: 'ok', text: `Backup JSON (${trades.length} trade) berhasil diunduh.` });
+  };
+
+  const handleDownloadSQLite = async () => {
+    if (downloadingDb) return;
+    setDownloadingDb(true);
+    try {
+      const res = await fetch('/api/database/export');
+      if (!res.ok) {
+        throw new Error('Export endpoint unavailable');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dbMeta?.fileName || 'lvara-journal.sqlite';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 600);
+      setFeedback({
+        type: 'ok',
+        text: `File database ${dbMeta?.fileName || 'lvara-journal.sqlite'} berhasil diunduh.`,
+      });
+    } catch {
+      setFeedback({
+        type: 'err',
+        text: 'Unduhan file .sqlite hanya tersedia saat server SQLite aktif (gunakan Export Backup JSON pada mode statis/offline).',
+      });
+    } finally {
+      setDownloadingDb(false);
+    }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,10 +156,10 @@ export function DataBackupModal({
         setFeedback({ type: 'err', text: 'Tidak ditemukan data trade valid dalam file.' });
         return;
       }
-      onImportTrades(sanitized, importMode);
+      await onImportTrades(sanitized, importMode);
       setFeedback({
         type: 'ok',
-        text: `Berhasil mengimpor ${sanitized.length} trade (${importMode === 'replace' ? 'timpa' : 'gabung'}).`,
+        text: `Berhasil mengimpor ${sanitized.length} trade (${importMode === 'replace' ? 'timpa' : 'gabung'}) ke ${storageMode === 'sqlite' ? 'SQLite' : 'cache lokal'}.`,
       });
     } catch {
       setFeedback({ type: 'err', text: 'Gagal membaca file JSON backup.' });
@@ -122,10 +179,10 @@ export function DataBackupModal({
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b-2 border-[#111111] bg-[#FAFAFA]">
           <div>
             <h2 id="backup-modal-title" className="text-lg font-extrabold text-[#111111]">
-              Offline Storage, Backup & PWA
+              Database SQLite, Backup & PWA
             </h2>
             <p className="text-xs text-[#525252]">
-              Kelola penyimpanan lokal, cadangan JSON, ekspor Excel, dan instalasi aplikasi.
+              Penyimpanan relasional SQLite dengan cache offline otomatis untuk semua perangkat.
             </p>
           </div>
           <button
@@ -149,12 +206,20 @@ export function DataBackupModal({
             </div>
           )}
 
-          {/* Status Penyimpanan Lokal */}
+          {/* Status Database SQLite */}
           <div className="rounded-xl border-2 border-[#111111] bg-[#FAFAFA] p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-extrabold text-[#111111]">
-                <HardDrive className="w-4 h-4" />
-                <span>Sinkronisasi Lokal (Offline-First)</span>
+                {storageMode === 'sqlite' ? (
+                  <Database className="w-4 h-4" />
+                ) : (
+                  <HardDrive className="w-4 h-4" />
+                )}
+                <span>
+                  {storageMode === 'sqlite'
+                    ? 'Database SQLite Aktif'
+                    : 'Mode Cache Lokal (Offline-First)'}
+                </span>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-bold text-[#111111]">
                 {isOnline ? (
@@ -168,11 +233,20 @@ export function DataBackupModal({
                 )}
               </span>
             </div>
-            <p className="text-xs text-[#525252] tabular-nums">
-              Platform aktif: <strong className="text-[#111111]">{platform}</strong> · Tersimpan{' '}
-              <strong className="text-[#111111]">{trades.length} transaksi</strong> di{' '}
-              <code>localStorage</code>
-              {lastSavedAt ? ` · Pembaruan terakhir: ${lastSavedAt}` : ''}
+            <p className="text-xs text-[#525252] tabular-nums leading-relaxed">
+              Platform: <strong className="text-[#111111]">{platform}</strong> · Tersimpan{' '}
+              <strong className="text-[#111111]">{trades.length} transaksi</strong>
+              {storageMode === 'sqlite' && dbMeta ? (
+                <>
+                  {' '}di <code className="font-mono-data text-[#111111]">{dbMeta.relativePath}</code>{' '}
+                  ({formatBytes(dbMeta.sizeBytes)})
+                </>
+              ) : (
+                <>
+                  {' '}di <code className="font-mono-data text-[#111111]">localStorage</code>
+                </>
+              )}
+              {lastSavedAt ? ` · Sinkron: ${lastSavedAt}` : ''}
             </p>
           </div>
 
@@ -181,7 +255,7 @@ export function DataBackupModal({
             <div className="rounded-xl border-2 border-[#111111] bg-[#D6F829] p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-sm font-extrabold text-[#111111]">
                 <Smartphone className="w-4 h-4" />
-                <span>Pasang Lvara,Journal sebagai Aplikasi (PWA)</span>
+                <span>Pasang Lvara.Lab sebagai Aplikasi (PWA)</span>
               </div>
               <p className="text-xs text-[#111111]">
                 Akses instan layar penuh dan tetap berfungsi mulus tanpa koneksi internet.
@@ -215,10 +289,10 @@ export function DataBackupModal({
             </div>
           )}
 
-          {/* Export / Import JSON & Excel */}
+          {/* Export / SQLite Download / Import JSON */}
           <div className="rounded-xl border-2 border-[#111111] bg-white p-4 space-y-3">
             <h3 className="text-sm font-extrabold text-[#111111]">
-              Ekspor & Impor Data
+              Ekspor, Unduh SQLite & Impor Data
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -233,11 +307,30 @@ export function DataBackupModal({
 
               <button
                 type="button"
+                onClick={onExportPdf}
+                className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#111111] bg-[#FBCFE8] text-xs font-extrabold text-[#111111] shadow-[2px_2px_0px_#111111] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <FileText className="w-4 h-4" />
+                Export PDF (.pdf)
+              </button>
+
+              <button
+                type="button"
                 onClick={handleExportJSON}
                 className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#111111] bg-[#BAE6FD] text-xs font-extrabold text-[#111111] shadow-[2px_2px_0px_#111111] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Export Backup JSON
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadSQLite}
+                disabled={downloadingDb || storageMode !== 'sqlite'}
+                className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#111111] bg-[#DDD6FE] text-xs font-extrabold text-[#111111] shadow-[2px_2px_0px_#111111] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Database className="w-4 h-4" />
+                {downloadingDb ? 'Menyiapkan...' : 'Unduh SQLite (.sqlite)'}
               </button>
             </div>
 
@@ -293,15 +386,15 @@ export function DataBackupModal({
                 Reset Data Contoh
               </h3>
               <p className="text-xs text-[#525252]">
-                Kembalikan jurnal ke 12 data contoh awal Saham, Crypto, & Forex.
+                Kembalikan {storageMode === 'sqlite' ? 'database SQLite' : 'jurnal lokal'} ke 12 data contoh awal.
               </p>
             </div>
             {confirmReset ? (
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    onResetSample();
+                  onClick={async () => {
+                    await onResetSample();
                     setConfirmReset(false);
                     setFeedback({ type: 'ok', text: 'Data contoh berhasil dipulihkan.' });
                   }}
@@ -331,11 +424,9 @@ export function DataBackupModal({
 
           {/* Multiplatform Build Note */}
           <div className="rounded-xl border-2 border-dashed border-[#111111]/40 bg-[#FAFAFA] p-3.5 text-xs text-[#525252]">
-            <strong className="text-[#111111]">Build Capacitor & Tauri:</strong>{' '}
-            Gunakan <code className="font-mono-data text-[#111111]">STATIC_EXPORT=true npm run build</code>{' '}
-            untuk menghasilkan direktori statis <code className="font-mono-data text-[#111111]">/out</code>{' '}
-            (mengaktifkan <code className="font-mono-data text-[#111111]">output: &apos;export&apos;</code> dan{' '}
-            <code className="font-mono-data text-[#111111]">images.unoptimized: true</code>).
+            <strong className="text-[#111111]">Skema SQLite & Build:</strong>{' '}
+            Lihat <code className="font-mono-data text-[#111111]">database/schema.sql</code> dan{' '}
+            <code className="font-mono-data text-[#111111]">README.md</code> untuk panduan lengkap Web, SQLite, Capacitor & Tauri.
           </div>
         </div>
       </div>

@@ -41,7 +41,7 @@ function getLocalDateStamp(): string {
 }
 
 export async function exportTradesToExcel(trades: TradeRecord[]): Promise<ExportResult> {
-  const filename = `Lvara-Journal-${getLocalDateStamp()}.xlsx`;
+  const filename = `Lvara-Lab-${getLocalDateStamp()}.xlsx`;
 
   // Sheet 1: Jurnal_Trading
   const sortedTrades = [...trades].sort(
@@ -204,7 +204,7 @@ export async function exportTradesToExcel(trades: TradeRecord[]): Promise<Export
           await navigator.share({
             files: [file],
             title: filename,
-            text: 'Ekspor Jurnal Trading Lvara,Journal',
+            text: 'Ekspor Jurnal Trading Lvara.Lab',
           });
           return {
             ok: true,

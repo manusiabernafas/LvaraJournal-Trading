@@ -3,16 +3,15 @@ import type { NextConfig } from 'next';
 /**
  * Konfigurasi Build Multiplatform Lvara,Journal
  *
- * 1. Web / Server (Default AI Studio / Cloud Run):
+ * 1. Web / Server dengan SQLite (Default AI Studio / Node.js):
  *    `output: 'standalone'`
+ *    API Routes `/api/trades/*` aktif dan menyimpan data ke `./data/lvara-journal.sqlite`.
  * 2. Capacitor (Android / iOS) & Tauri (Desktop Windows/macOS/Linux):
  *    Jalankan build statis dengan:
  *      STATIC_EXPORT=true npm run build
- *    Atau ubah langsung menjadi:
- *      output: 'export',
- *      images: { unoptimized: true },
  *    Folder hasil `/out` siap disinkronkan ke Capacitor (`npx cap sync`)
- *    dan Tauri (`frontendDist: "../out"`).
+ *    dan Tauri (`frontendDist: "../out"`). Pada mode statis, penyimpanan
+ *    otomatis beralih ke cache offline `localStorage` (atau SQLite native via plugin Tauri/Capacitor).
  */
 const isStaticExport = process.env.STATIC_EXPORT === 'true';
 
@@ -25,8 +24,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   output: isStaticExport ? 'export' : 'standalone',
+  serverExternalPackages: ['node:sqlite'],
   images: {
-    // Wajib unoptimized: true saat output: 'export' untuk Capacitor / Tauri
     unoptimized: isStaticExport,
     remotePatterns: [
       {
@@ -38,8 +37,11 @@ const nextConfig: NextConfig = {
     ],
   },
   transpilePackages: ['motion'],
-  webpack: (config, { dev }) => {
-    // HMR is disabled in AI Studio via DISABLE_HMR env var.
+  webpack: (config, { dev, isServer }) => {
+    if (isServer) {
+      const externals = Array.isArray(config.externals) ? config.externals : [];
+      config.externals = [...externals, 'node:sqlite'];
+    }
     if (dev && process.env.DISABLE_HMR === 'true') {
       config.watchOptions = {
         ignored: /.*/,

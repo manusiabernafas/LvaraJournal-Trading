@@ -1,28 +1,17 @@
 import React from 'react';
 
-export function BrandLogoMark({ className = 'w-10 h-10' }: { className?: string }) {
+export function BrandLogoMark({ className = 'w-12 h-10' }: { className?: string }) {
   return (
     <div
-      className={`${className} rounded-xl border-2 border-[#111111] bg-[#D6F829] shadow-[2px_2px_0px_#111111] flex items-center justify-center shrink-0 select-none`}
-      aria-hidden="true"
+      className={`${className} rounded-xl border-2 border-[#111111] bg-white shadow-[2px_2px_0px_#111111] flex items-center justify-center shrink-0 overflow-hidden px-1 py-0.5 select-none`}
     >
-      <svg viewBox="0 0 40 40" className="w-6 h-6" fill="none">
-        <path
-          d="M10 11V28H19"
-          stroke="#111111"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M25 11V24.5C25 27 23.2 28.5 20.5 28.5"
-          stroke="#111111"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="29.5" cy="12" r="3" fill="#FBCFE8" stroke="#111111" strokeWidth="2" />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assets/lvara-lab-logo.png"
+        alt="Lvara.Lab"
+        className="w-full h-full object-contain"
+        referrerPolicy="no-referrer"
+      />
     </div>
   );
 }

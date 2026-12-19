@@ -24,31 +24,31 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Lvara,Journal — Multiplatform Trading Journal',
+  title: 'Lvara.Lab — Multiplatform Trading Journal',
   description:
-    'Multiplatform Trading Journal untuk Saham, Crypto, dan Forex dengan desain Neo-Brutalist Kawaii & Acid Lime.',
+    'Multiplatform Trading Journal untuk Saham, Crypto, dan Forex dengan desain Neo-Brutalist Kawaii & Acid Lime, database SQLite, serta export PDF & Excel.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'LvaraJournal',
+    title: 'Lvara.Lab',
   },
   icons: {
     icon: [
-      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/assets/lvara-lab-logo.png', type: 'image/png' },
       { url: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
     ],
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'Lvara,Journal — Multiplatform Trading Journal',
+    title: 'Lvara.Lab — Multiplatform Trading Journal',
     description:
       'Multiplatform Trading Journal untuk Saham, Crypto, dan Forex dengan desain Neo-Brutalist Kawaii & Acid Lime.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Lvara,Journal — Multiplatform Trading Journal',
+    title: 'Lvara.Lab — Multiplatform Trading Journal',
     description:
       'Multiplatform Trading Journal untuk Saham, Crypto, dan Forex dengan desain Neo-Brutalist Kawaii & Acid Lime.',
   },
